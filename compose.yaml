@@ -1,1 +1,87 @@
 
+services:
+  # Base de données MariaDB
+  db:
+    image: mariadb:11.4
+    container_name: campus-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - data_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Interface d'administration de la base de données
+  adminer:
+    image: adminer:4
+    container_name: campus-adminer
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    networks:
+      - admin_net
+      - data_net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Premier serveur web : construit l'image personnalisée
+  web-a:
+    build:
+      context: ./portail
+      dockerfile: Dockerfile
+    image: portail-campus:1.0
+    container_name: campus-web-a
+    hostname: web-a
+    restart: unless-stopped
+    networks:
+      - web_net
+
+  # Deuxième serveur web : réutilise la même image
+  web-b:
+    image: portail-campus:1.0
+    container_name: campus-web-b
+    hostname: web-b
+    restart: unless-stopped
+    networks:
+      - web_net
+
+  # Passerelle Nginx : point d'entrée unique
+  gateway:
+    image: nginx:alpine
+    container_name: campus-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - web_net
+      - admin_net
+    depends_on:
+      - web-a
+      - web-b
+      - adminer
+
+# Réseaux isolés du projet
+networks:
+  web_net:
+    driver: bridge
+  admin_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+
+# Volume persistant de la base de données
+volumes:
+  db_data:
