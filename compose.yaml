@@ -50,6 +50,7 @@ services:
   # Deuxième serveur web : réutilise la même image
   web-b:
     image: portail-campus:1.0
+    pull_policy: never
     container_name: campus-web-b
     hostname: web-b
     restart: unless-stopped
