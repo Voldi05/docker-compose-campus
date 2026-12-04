@@ -438,40 +438,58 @@ Après le redémarrage, MariaDB retrouve son état `healthy`.
 
 ### Test F — Persistance des données
 
-Ce test permet de vérifier la conservation des données grâce au volume Docker nommé `db_data`.
+Ce test vérifie que les données MariaDB sont conservées grâce au volume Docker nommé `db_data`, même après la suppression et la recréation des conteneurs.
 
-Une table de test a été créée dans MariaDB :
+La table `verification` a été créée dans la base de données `campus` :
 
 ```sql
-CREATE TABLE test_compose (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    message VARCHAR(100)
+CREATE TABLE IF NOT EXISTS verification (
+    message VARCHAR(80)
 );
 
-INSERT INTO test_compose (message)
-VALUES ('Connexion MariaDB reussie');
+INSERT INTO verification (message)
+VALUES ('Groupe 09');
 
-SELECT * FROM test_compose;
+SELECT * FROM verification;
 ```
 
-**Résultat observé :**
+**Résultat avant la suppression des conteneurs :**
 
 ```text
-+----+---------------------------+
-| id | message                   |
-+----+---------------------------+
-|  1 | Connexion MariaDB reussie |
-+----+---------------------------+
++-----------+
+| message   |
++-----------+
+| Groupe 09 |
++-----------+
 ```
 
-Après l'arrêt et le redémarrage du conteneur MariaDB, la ligne insérée a été retrouvée.
+**Procédure de vérification :**
 
-**Conclusion :** la persistance des données après redémarrage du conteneur a été vérifiée.
+```powershell
+docker compose down
+docker compose up -d
+docker compose ps
+```
 
-Le test complémentaire après `docker compose down` puis `docker compose up -d` reste à effectuer.
+Après le redémarrage de l'infrastructure, la requête suivante a été exécutée dans Adminer :
 
-Attention : ne pas utiliser `docker compose down -v` pendant ce test, car cette commande supprimerait également le volume.
+```sql
+SELECT * FROM verification;
+```
 
+**Résultat observé après recréation des conteneurs :**
+
+```text
++-----------+
+| message   |
++-----------+
+| Groupe 09 |
++-----------+
+```
+
+**Conclusion :** la donnée `Groupe 09` est toujours présente après `docker compose down` et `docker compose up -d`. Le volume nommé `db_data` assure donc correctement la persistance des données indépendamment du cycle de vie des conteneurs.
+
+**Remarque :** la commande `docker compose down -v` supprimerait également le volume et entraînerait la perte des données persistantes.
 ## 9. Gestion des pannes et limites
 
 ### 9.1 Panne de web-a ou web-b
